@@ -1,0 +1,10 @@
+pathlib
+numpy
+pillow
+easyocr
+flask
+flask-cors
+opencv-python
+opencv-contrib-python
+requests
+openai

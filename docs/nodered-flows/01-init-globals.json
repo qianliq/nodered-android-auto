@@ -1,0 +1,58 @@
+[
+    {
+        "id": "api_init_flow",
+        "type": "tab",
+        "label": "API初始化",
+        "disabled": false,
+        "info": "初始化API全局变量配置"
+    },
+    {
+        "id": "init_globals",
+        "type": "function",
+        "z": "api_init_flow",
+        "name": "初始化全局变量",
+        "func": "// 设置API基础配置\nglobal.set(\"API_URL\", \"http://localhost:5000/api\");\nglobal.set(\"OPENAI_API_KEY\", \"sk-b59a99fdf7044198a7a52e8e1150e4da\");\nglobal.set(\"OPENAI_BASE_URL\", \"https://dashscope.aliyuncs.com/compatible-mode/v1\");\nglobal.set(\"OPENAI_MODEL\", \"qwen-plus\");\n\nnode.status({fill:\"green\", shape:\"dot\", text:\"全局变量已设置\"});\n\nmsg.payload = {\n    \"API_URL\": global.get(\"API_URL\"),\n    \"OPENAI_API_KEY\": \"已设置\",\n    \"OPENAI_BASE_URL\": global.get(\"OPENAI_BASE_URL\"),\n    \"OPENAI_MODEL\": global.get(\"OPENAI_MODEL\")\n};\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 280,
+        "y": 80,
+        "wires": [["debug_init"]]
+    },
+    {
+        "id": "inject_init",
+        "type": "inject",
+        "z": "api_init_flow",
+        "name": "点击初始化",
+        "props": [{"p": "payload"}],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "start",
+        "payloadType": "str",
+        "x": 100,
+        "y": 80,
+        "wires": [["init_globals"]]
+    },
+    {
+        "id": "debug_init",
+        "type": "debug",
+        "z": "api_init_flow",
+        "name": "初始化结果",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 80,
+        "wires": []
+    }
+]

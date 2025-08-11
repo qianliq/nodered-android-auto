@@ -1,0 +1,1785 @@
+[
+    {
+        "id": "c00584344e18e025",
+        "type": "subflow",
+        "name": "输入文字",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 50,
+                "y": 30,
+                "wires": [
+                    {
+                        "id": "5c497dd62534123d"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 960,
+                "y": 320,
+                "wires": [
+                    {
+                        "id": "58b10c4a5e811bba",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "text",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "默认文本（会覆盖payload）"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#DDAA99"
+    },
+    {
+        "id": "5c497dd62534123d",
+        "type": "function",
+        "z": "c00584344e18e025",
+        "name": "输入文字",
+        "func": "// 先设置输入法，再输入文本\nvar textToInput = env.get('text') || msg.payload || \"默认文本\";\n\n// 分步执行命令\n// 重启输入法服务后再尝试\nmsg.commands = [\n    'adb shell ime enable com.android.adbkeyboard/.AdbIME',\n    'adb shell ime set com.android.adbkeyboard/.AdbIME',\n    `adb shell am broadcast -a ADB_INPUT_TEXT --es msg \"${textToInput}\"`,\n    'adb shell input keyevent 4'\n];\n\nmsg.payload = msg.commands.join(' && ');\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 200,
+        "wires": [
+            [
+                "58b10c4a5e811bba"
+            ]
+        ]
+    },
+    {
+        "id": "58b10c4a5e811bba",
+        "type": "subflow:a09659ede1f8e2a9",
+        "z": "c00584344e18e025",
+        "name": "",
+        "x": 550,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b64466024e31ef65",
+        "type": "subflow",
+        "name": "AI分析",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 100,
+                "y": 120,
+                "wires": [
+                    {
+                        "id": "ai-request-node"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1260,
+                "y": 600,
+                "wires": [
+                    {
+                        "id": "e63b1ce3359431d8",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [],
+        "meta": {},
+        "color": "#DDAA99",
+        "status": {
+            "x": 1260,
+            "y": 320,
+            "wires": [
+                {
+                    "id": "e63b1ce3359431d8",
+                    "port": 0
+                }
+            ]
+        }
+    },
+    {
+        "id": "ai-request-node",
+        "type": "function",
+        "z": "b64466024e31ef65",
+        "name": "发送AI匹配请求",
+        "func": "// Function: 发送AI匹配请求\n\nconst apiUrl = global.get(\"API_URL\");\n\nif (!apiUrl) {\n    node.error(\"API_URL 未设置，请检查全局变量\");\n    node.status({ fill: \"red\", shape: \"ring\", text: \"API_URL缺失\" });\n    return null;\n}\n\n// 获取清洗后的 OCR 文本\nconst ocrText = msg.payload;\n\nif (!ocrText || typeof ocrText !== 'string') {\n    node.error(\"缺少有效的OCR文本输入\");\n    node.status({ fill: \"red\", shape: \"ring\", text: \"缺少文本\" });\n    return null;\n}\n\n// 限制长度防止过长\nconst MAX_LENGTH = 1000;\nconst context_ = `OCR识别内容：\\n${ocrText.substring(0, MAX_LENGTH)}${ocrText.length > MAX_LENGTH ? \"...\" : \"\"}`;\n\nmsg.url = `${apiUrl}/ai-match`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = {\n    \"context\": context_\n};\n\n// 保留原始文本用于调试（可选）\n// msg.debug_ocr_raw = msg.cleanedText;\n\nnode.status({ fill: \"blue\", shape: \"dot\", text: \"发送AI请求\" });\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 320,
+        "wires": [
+            [
+                "ea4881c426112bf4"
+            ]
+        ]
+    },
+    {
+        "id": "ea4881c426112bf4",
+        "type": "http request",
+        "z": "b64466024e31ef65",
+        "name": "AI匹配请求",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 710,
+        "y": 320,
+        "wires": [
+            [
+                "e63b1ce3359431d8"
+            ]
+        ]
+    },
+    {
+        "id": "e63b1ce3359431d8",
+        "type": "function",
+        "z": "b64466024e31ef65",
+        "name": "处理AI匹配响应",
+        "func": "const response = msg.payload;\n\nif (msg.statusCode !== 200 || !response.success) {\n    node.status({fill:\"red\", shape:\"dot\", text:\"AI匹配失败\"});\n    msg.error = response.message || \"AI匹配请求失败\";\n    node.warn(response.message);\n    msg.aiReply = \"抱歉，我现在无法回答您的问题\";\n    return msg;\n}\n\nconst matchedReply = response.data.matched_reply;\nconst modelUsed = response.data.model_used;\n\nnode.status({fill:\"green\", shape:\"dot\", text:\"AI匹配成功\"});\n\nmsg.aiReply = matchedReply;\nmsg.modelUsed = modelUsed;\nmsg.totalReplies = response.data.total_replies;\nmsg.matchContext = response.data.context;\n\n// 构建对话结果\nmsg.dialogResult = {\n    userInput: msg.originalUserInput,\n    aiReply: matchedReply,\n    model: modelUsed,\n    timestamp: new Date().toISOString()\n};\n\nmsg.payload = matchedReply;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 900,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "d0c7db5ce88e800a",
+        "type": "subflow",
+        "name": "图像匹配",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 60,
+                "y": 60,
+                "wires": [
+                    {
+                        "id": "7f156cd6db7812a4"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1300,
+                "y": 660,
+                "wires": [
+                    {
+                        "id": "a9120361416ff4f9",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "template",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "搜索图像名称（photo目录下，需要后缀）"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#DDAA99"
+    },
+    {
+        "id": "7f156cd6db7812a4",
+        "type": "function",
+        "z": "d0c7db5ce88e800a",
+        "name": "准备图像匹配请求",
+        "func": "// 获取全局配置\nconst apiUrl = global.get(\"API_URL\");\nconst workspace = global.get(\"WORKSPACE\");\nconst platform = global.get(\"PLATFORM\");\n\n// 确定路径分隔符\nconst sep = (platform === 'win' || platform === 'win32' || platform === 'windows') ? '\\\\' : '/';\n\n// 检查必要参数\nif (!msg.image) {\n    node.error(\"缺少图像数据，请设置 msg.image\");\n    node.status({ fill: \"red\", shape: \"ring\", text: \"缺少图像\" });\n    return null;\n}\n\n// 确定 templatePath：优先使用 msg.templatePath，否则从环境变量 TEMPLATE 获取并拼接\nlet templateName = msg.templatePath;\n\nif (!templateName) {\n    templateName = env.get(\"template\");\n    if (!templateName) {\n        node.error(\"缺少模板图片名称：请设置环境变量 template 或传入 msg.templatePath\");\n        node.status({ fill: \"red\", shape: \"ring\", text: \"缺少模板名\" });\n        return null;\n    }\n}\n\n// 拼接完整路径：WORKSPACE + 'photo' + templateName\nif (!workspace) {\n    node.error(\"缺少工作目录：请确保已设置全局变量 WORKSPACE\");\n    node.status({ fill: \"red\", shape: \"ring\", text: \"缺少WORKSPACE\" });\n    return null;\n}\n\nconst templatePath = `${workspace}${sep}photo${sep}${templateName}`;\n\n// 匹配阈值\nconst threshold = msg.threshold || 0.8;\n\n// 设置 HTTP 请求\nmsg.url = `${apiUrl}/find-image`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = {\n    image: msg.image,\n    template_path: templatePath,  // 完整绝对路径\n    threshold: threshold\n};\n\n// 更新状态\nnode.status({ fill: \"blue\", shape: \"dot\", text: `匹配模板: ${templateName}` });\n\n// 可选：附加调试信息\n// msg.debug = { templatePath: templatePath };\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 490,
+        "y": 380,
+        "wires": [
+            [
+                "a7e5e240314f75af"
+            ]
+        ]
+    },
+    {
+        "id": "a7e5e240314f75af",
+        "type": "http request",
+        "z": "d0c7db5ce88e800a",
+        "name": "图像匹配请求",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 680,
+        "y": 380,
+        "wires": [
+            [
+                "a9120361416ff4f9"
+            ]
+        ]
+    },
+    {
+        "id": "a9120361416ff4f9",
+        "type": "function",
+        "z": "d0c7db5ce88e800a",
+        "name": "处理图像匹配响应",
+        "func": "const response = msg.payload;\n\nif (msg.statusCode !== 200 || !response.success) {\n    node.status({fill:\"red\", shape:\"dot\", text:\"图像匹配失败\"});\n    msg.error = response.message || \"图像匹配请求失败\";\n    msg.success = false;\n    msg.found = false;\n    return msg;\n}\n\nif (response.data.found) {\n    const coordinates = response.data.coordinates;\n    const matchValue = response.data.match_value;\n    node.status({fill:\"green\", shape:\"dot\", text:`匹配成功: (${coordinates.x}, ${coordinates.y}) ${(matchValue*100).toFixed(1)}%`});\n    \n    msg.found = true;\n    msg.coordinates = coordinates;\n    msg.matchValue = matchValue;\n    msg.threshold = response.data.threshold;\n    msg.templatePath = response.data.template_path;\n    msg.success = true;\n} else {\n    node.status({fill:\"gray\", shape:\"dot\", text:\"未找到匹配图像\"});\n    msg.found = false;\n    msg.coordinates = null;\n    msg.matchValue = 0;\n    msg.threshold = response.data.threshold;\n    msg.templatePath = response.data.template_path;\n    msg.success = true;\n}\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 870,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8ce28bbdd4385d32",
+        "type": "subflow",
+        "name": "点击",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 220,
+                "y": 200,
+                "wires": [
+                    {
+                        "id": "65e1f5ad5d88c355"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1040,
+                "y": 580,
+                "wires": [
+                    {
+                        "id": "4973dd4faefb56df",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [],
+        "meta": {},
+        "color": "#DDAA99",
+        "status": {
+            "x": 1260,
+            "y": 320,
+            "wires": [
+                {
+                    "id": "65e1f5ad5d88c355",
+                    "port": 0
+                }
+            ]
+        }
+    },
+    {
+        "id": "65e1f5ad5d88c355",
+        "type": "function",
+        "z": "8ce28bbdd4385d32",
+        "name": "点击",
+        "func": "// Function 节点：【生成 ADB 点击命令】\n\n// 安全获取 payload 中的 x 和 y\nconst payload = msg.payload;\n\n// 检查是否为有效对象且包含 x 和 y\nif (!payload || typeof payload !== 'object') {\n    const errorMsg = \"点击错误：msg.payload 必须是一个包含 x 和 y 的对象\";\n    node.error(errorMsg);\n    node.status({ fill: \"red\", shape: \"ring\", text: \"无效坐标\" });\n    return null;\n}\n\nconst x = payload.x;\nconst y = payload.y;\n\n// 检查 x 和 y 是否为有效数字\nif (typeof x !== 'number' || typeof y !== 'number' || isNaN(x) || isNaN(y)) {\n    const errorMsg = `点击错误：坐标无效，x=${x} (${typeof x}), y=${y} (${typeof y})`;\n    node.error(errorMsg);\n    node.status({ fill: \"red\", shape: \"ring\", text: \"坐标非数字\" });\n    return null;\n}\n\n// 限制坐标范围（可选：防止异常值）\nif (x < 0 || x > 10000 || y < 0 || y > 10000) {\n    const errorMsg = `点击错误：坐标超出合理范围 (x=${x}, y=${y})`;\n    node.warn(errorMsg); // 使用 warn 而非 error，可继续\n    // 也可改为 return null 阻止执行\n}\n\n// 构造 ADB 点击命令\nconst command = `adb shell input tap ${x} ${y}`;\n\n// 设置输出\nmsg.command = command;\nmsg.payload = command;  // 供 exec 节点使用\nmsg.click = { x, y };   // 附加信息，便于调试\n\n// 更新状态\nnode.status({ fill: \"blue\", shape: \"dot\", text: `点击: (${x}, ${y})` });\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 300,
+        "wires": [
+            [
+                "4973dd4faefb56df"
+            ]
+        ]
+    },
+    {
+        "id": "4973dd4faefb56df",
+        "type": "subflow:a09659ede1f8e2a9",
+        "z": "8ce28bbdd4385d32",
+        "name": "",
+        "x": 630,
+        "y": 460,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "530f89c9ba1a90cb",
+        "type": "subflow",
+        "name": "查找红色点",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 50,
+                "y": 30,
+                "wires": [
+                    {
+                        "id": "0914317ab14b79ef"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1340,
+                "y": 620,
+                "wires": [
+                    {
+                        "id": "ff63b84fcbaffeb5",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "left",
+                "type": "num",
+                "value": "0",
+                "ui": {
+                    "label": {
+                        "zh-CN": "搜索左边界"
+                    }
+                }
+            },
+            {
+                "name": "right",
+                "type": "str",
+                "value": "100",
+                "ui": {
+                    "label": {
+                        "zh-CN": "搜索右边界"
+                    }
+                }
+            },
+            {
+                "name": "top",
+                "type": "str",
+                "value": "0",
+                "ui": {
+                    "label": {
+                        "zh-CN": "搜索上边界"
+                    }
+                }
+            },
+            {
+                "name": "bottom",
+                "type": "str",
+                "value": "100",
+                "ui": {
+                    "label": {
+                        "zh-CN": "搜索下边界"
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#DDAA99",
+        "status": {
+            "x": 1320,
+            "y": 280,
+            "wires": [
+                {
+                    "id": "ff63b84fcbaffeb5",
+                    "port": 0
+                }
+            ]
+        }
+    },
+    {
+        "id": "0914317ab14b79ef",
+        "type": "function",
+        "z": "530f89c9ba1a90cb",
+        "name": "准备红色点查找请求",
+        "func": "// 获取 API 地址\nconst apiUrl = global.get(\"API_URL\");\n\n// 检查必要参数\nif (!msg.image) {\n    node.error(\"缺少图像数据，请设置 msg.image\");\n    node.status({ fill: \"red\", shape: \"ring\", text: \"缺少图像\" });\n    return null;\n}\n\n// 从环境变量中读取区域（优先使用 env，未设置则使用默认值）\nconst region = {\n    left: parseFloat(env.get(\"left\") || \"0\"),\n    right: parseFloat(env.get(\"right\") || \"100\"),\n    top: parseFloat(env.get(\"top\") || \"0\"),\n    bottom: parseFloat(env.get(\"bottom\") || \"100\")\n};\n\n// 如果 msg.region 存在，则覆盖环境变量（运行时动态优先）\nif (msg.region) {\n    region.left = msg.region.left !== undefined ? msg.region.left : region.left;\n    region.right = msg.region.right !== undefined ? msg.region.right : region.right;\n    region.top = msg.region.top !== undefined ? msg.region.top : region.top;\n    region.bottom = msg.region.bottom !== undefined ? msg.region.bottom : region.bottom;\n}\n\n// 可选：校验数值合法性\nconst isValid = (n) => !isNaN(n) && n >= 0 && n <= 100;\nif (![region.left, region.right, region.top, region.bottom].every(isValid)) {\n    node.error(\"区域坐标无效：必须是 0~100 之间的数字\");\n    node.status({ fill: \"red\", shape: \"ring\", text: \"区域无效\" });\n    return null;\n}\n\n// 设置 HTTP 请求参数\nmsg.url = `${apiUrl}/find-red-point`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = {\n    image: msg.image,\n    region: region\n};\n\n// 更新状态\nnode.status({ fill: \"blue\", shape: \"dot\", text: \"查找红色点\" });\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 520,
+        "y": 260,
+        "wires": [
+            [
+                "094475b0969d73c1"
+            ]
+        ]
+    },
+    {
+        "id": "094475b0969d73c1",
+        "type": "http request",
+        "z": "530f89c9ba1a90cb",
+        "name": "红色点查找请求",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 710,
+        "y": 260,
+        "wires": [
+            [
+                "f694fbfcc91c2d29"
+            ]
+        ]
+    },
+    {
+        "id": "f694fbfcc91c2d29",
+        "type": "function",
+        "z": "530f89c9ba1a90cb",
+        "name": "处理红色点查找响应",
+        "func": "// Function 节点：【红点查找 - 状态处理】\nconst response = msg.payload;\n\nif (msg.statusCode !== 200 || !response.success) {\n    // ❌ 请求失败\n    node.status({ fill: \"red\", shape: \"dot\", text: \"请求失败\" });\n    msg.error = response.message || \"红色点查找请求失败\";\n    msg.success = false;\n    msg.found = false;\n    msg.coordinates = null;\n    // 不修改 payload，保留原始数据给清洗节点\n    return msg;\n}\n\n// ✅ 请求成功\nmsg.success = true;\nconst data = response.data;\n\nif (data.found) {\n    // ✅ 找到红点\n    const coordinates = data.coordinates;\n    node.status({\n        fill: \"green\",\n        shape: \"dot\",\n        text: `找到: (${coordinates.x}, ${coordinates.y})`\n    });\n    msg.found = true;\n    msg.coordinates = coordinates;\n    msg.searchRegion = data.search_region;\n} else {\n    // ⚪ 未找到\n    node.status({\n        fill: \"yellow\",\n        shape: \"dot\",\n        text: \"未找到红点\"\n    });\n    msg.found = false;\n    msg.coordinates = null;\n    msg.searchRegion = data.search_region;\n}\n\n// 保留完整 payload 给下游清洗\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 900,
+        "y": 260,
+        "wires": [
+            [
+                "ff63b84fcbaffeb5"
+            ]
+        ]
+    },
+    {
+        "id": "ff63b84fcbaffeb5",
+        "type": "function",
+        "z": "530f89c9ba1a90cb",
+        "name": "数据清洗",
+        "func": "// Function 节点：【红点查找 - 数据清洗】\n// 目标：msg.payload = { x, y } 或 null\n\nif (msg.found && msg.coordinates) {\n    // 提取坐标\n    msg.payload = {\n        x: msg.coordinates.x,\n        y: msg.coordinates.y\n    };\n} else {\n    // 未找到，返回 null\n    msg.payload = null;\n}\n\n// 可选：清理冗余字段（保持消息简洁）\n// delete msg.coordinates;\n// delete msg.found;\n// delete msg.searchRegion;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1100,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "8b84b68269bf90d6",
+        "type": "subflow",
+        "name": "查找文字",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 160,
+                "y": 120,
+                "wires": [
+                    {
+                        "id": "551c893a68f5d9f3"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1260,
+                "y": 600,
+                "wires": [
+                    {
+                        "id": "dff6173df6f20666",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "text",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "查找内容"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#DDAA99",
+        "status": {
+            "x": 1080,
+            "y": 460,
+            "wires": [
+                {
+                    "id": "53f80d6c73a6fabb",
+                    "port": 0
+                }
+            ]
+        }
+    },
+    {
+        "id": "551c893a68f5d9f3",
+        "type": "function",
+        "z": "8b84b68269bf90d6",
+        "name": "准备文字查找请求",
+        "func": "const apiUrl = global.get(\"API_URL\");\nconst text = env.get(\"text\");\n\n// 检查必要参数\nif (!msg.image) {\n    node.error(\"缺少图像数据，请设置msg.image\");\n    return null;\n}\n\nif (!text) {\n    node.error(\"缺少查找文字，请设置text\");\n    return null;\n}\n\nmsg.url = `${apiUrl}/find-text`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = {\n    \"image\": msg.image,\n    \"text\": text\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:`查找文字: ${msg.searchText}`});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 590,
+        "y": 320,
+        "wires": [
+            [
+                "69d4eb38d30ff3b9"
+            ]
+        ]
+    },
+    {
+        "id": "69d4eb38d30ff3b9",
+        "type": "http request",
+        "z": "8b84b68269bf90d6",
+        "name": "文字查找请求",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 780,
+        "y": 320,
+        "wires": [
+            [
+                "53f80d6c73a6fabb"
+            ]
+        ]
+    },
+    {
+        "id": "53f80d6c73a6fabb",
+        "type": "function",
+        "z": "8b84b68269bf90d6",
+        "name": "处理文字查找响应",
+        "func": "// Function 节点：【API响应处理 - 状态与流程判断】\nconst response = msg.payload;\n\n// 判断是否请求失败（HTTP错误 或 success=false）\nif (msg.statusCode !== 200 || !response.success) {\n    node.status({ fill: \"red\", shape: \"dot\", text: \"请求失败\" });\n    msg.error = response.message || \"API请求失败\";\n    msg.success = false;\n    msg.found = false;\n    msg.payload = null; // 清空 payload，交给下一个节点处理\n    return msg;\n}\n\n// 成功响应\nmsg.success = true;\n\nif (response.data.found) {\n    const coordinates = response.data.coordinates;\n    node.status({\n        fill: \"green\",\n        shape: \"dot\",\n        text: `找到: \"${response.data.search_text}\" @ (${coordinates.x}, ${coordinates.y})`\n    });\n    msg.found = true;\n    msg.coordinates = coordinates;\n    msg.searchText = response.data.search_text;\n} else {\n    node.status({\n        fill: \"yellow\",\n        shape: \"dot\",\n        text: `未找到: \"${response.data.search_text}\"`\n    });\n    msg.found = false;\n    msg.coordinates = null;\n    msg.searchText = response.data.search_text;\n}\n\n// 不修改 payload，保留原始数据给下个节点清洗\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 970,
+        "y": 320,
+        "wires": [
+            [
+                "dff6173df6f20666"
+            ]
+        ]
+    },
+    {
+        "id": "dff6173df6f20666",
+        "type": "function",
+        "z": "8b84b68269bf90d6",
+        "name": "数据清洗",
+        "func": "// Function 节点：【OCR文字查找 - 数据清洗】\n// 输入：msg.found, msg.coordinates\n// 输出：msg.payload = 坐标对象 或 null\n\nif (msg.found && msg.coordinates) {\n    // 只保留 x 和 y 坐标\n    msg.payload = {\n        x: msg.coordinates.x,\n        y: msg.coordinates.y\n    };\n} else {\n    // 未找到，返回 null\n    msg.payload = null;\n}\n\n// 可选：删除中间字段，保持 msg 简洁\n// delete msg.coordinates;\n// delete msg.found;\n// delete msg.searchText;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1140,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "80c56281d2a2a249",
+        "type": "subflow",
+        "name": "OCR",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 100,
+                "y": 100,
+                "wires": [
+                    {
+                        "id": "6f7134c0d2d0f419"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1140,
+                "y": 580,
+                "wires": [
+                    {
+                        "id": "e96d2fed7a577362",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [],
+        "meta": {},
+        "color": "#DDAA99"
+    },
+    {
+        "id": "6f7134c0d2d0f419",
+        "type": "function",
+        "z": "80c56281d2a2a249",
+        "name": "准备OCR请求",
+        "func": "const apiUrl = global.get(\"API_URL\");\n\n// 检查是否有图像数据\nif (!msg.image) {\n    node.error(\"缺少图像数据，请在inject节点中设置msg.image\");\n    return null;\n}\n\nmsg.url = `${apiUrl}/ocr`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = {\n    \"image\": msg.image\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"发送OCR请求\"});\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420,
+        "y": 320,
+        "wires": [
+            [
+                "5c198f737b0f8b23"
+            ]
+        ]
+    },
+    {
+        "id": "5c198f737b0f8b23",
+        "type": "http request",
+        "z": "80c56281d2a2a249",
+        "name": "OCR识别请求",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 600,
+        "y": 320,
+        "wires": [
+            [
+                "4b3188d71a67b1c7"
+            ]
+        ]
+    },
+    {
+        "id": "4b3188d71a67b1c7",
+        "type": "function",
+        "z": "80c56281d2a2a249",
+        "name": "处理OCR响应",
+        "func": "const response = msg.payload;\n\nif (msg.statusCode !== 200 || !response.success) {\n    node.status({fill:\"red\", shape:\"dot\", text:\"OCR识别失败\"});\n    msg.error = response.message || \"OCR请求失败\";\n    msg.success = false;\n    return msg;\n}\n\nconst ocrResults = response.data.results;\nconst totalCount = response.data.total_count;\n\nnode.status({fill:\"green\", shape:\"dot\", text:`识别到${totalCount}个文本`});\n\n// 提取所有文字内容\nconst allTexts = ocrResults.map(item => item.text);\nconst allCoordinates = ocrResults.map(item => ({\n    text: item.text,\n    confidence: item.confidence,\n    center: item.center,\n    bbox: item.bbox\n}));\n\nmsg.ocrResults = ocrResults;\nmsg.allTexts = allTexts;\nmsg.textCoordinates = allCoordinates;\nmsg.totalTextCount = totalCount;\nmsg.success = true;\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 320,
+        "wires": [
+            [
+                "e96d2fed7a577362"
+            ]
+        ]
+    },
+    {
+        "id": "e96d2fed7a577362",
+        "type": "function",
+        "z": "80c56281d2a2a249",
+        "name": "清洗数据",
+        "func": "// 清洗 OCR 结果：只保留 text 和 center 坐标\nconst payload = msg.payload;\n\n// 安全检查\nif (!payload || !payload.success || !Array.isArray(payload.data?.results)) {\n    node.warn(\"[OCR清洗] 数据格式无效或识别失败\");\n    msg.payload = [];\n    msg.error = \"OCR数据清洗失败：输入格式错误\";\n    return msg;\n}\n\nconst results = payload.data.results;\n\n// 清洗数据\nconst cleaned = results.map(item => ({\n    text: item.text?.trim() || \"\",  // 防止 text 为 undefined\n    x: item.center?.x ?? 0,\n    y: item.center?.y ?? 0\n}));\n\n// 覆盖 msg.payload 为清洗后的结果\nmsg.payload = cleaned;\n\n// 可选：保留原始数据在 msg 中\n// msg.ocr_raw = payload;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 940,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b6a028380c3f24f8",
+        "type": "subflow",
+        "name": "获取当前截图",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 140,
+                "y": 60,
+                "wires": [
+                    {
+                        "id": "92b7bb33df1ca782"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1400,
+                "y": 700,
+                "wires": [
+                    {
+                        "id": "6c4efb9645f7aa09",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [],
+        "meta": {},
+        "color": "#DDAA99"
+    },
+    {
+        "id": "cff9953e46fe4afc",
+        "type": "file in",
+        "z": "b6a028380c3f24f8",
+        "name": "Read Screenshot File",
+        "filename": "screenshotPath",
+        "filenameType": "msg",
+        "format": "buffer",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "none",
+        "allProps": false,
+        "x": 680,
+        "y": 320,
+        "wires": [
+            [
+                "c7eb3d5e72f85aef"
+            ]
+        ]
+    },
+    {
+        "id": "c7eb3d5e72f85aef",
+        "type": "function",
+        "z": "b6a028380c3f24f8",
+        "name": "Convert to Base64",
+        "func": "if (msg.payload) {\n    const base64 = Buffer.from(msg.payload).toString('base64');\n    msg.payload = {\n        src: `image/png;base64,${base64}`\n    };\n    msg.image = base64;\n} else {\n    msg.payload = { error: 'No image data' };\n}\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 890,
+        "y": 320,
+        "wires": [
+            [
+                "61fbbe3562b6b485",
+                "6c4efb9645f7aa09"
+            ]
+        ]
+    },
+    {
+        "id": "61fbbe3562b6b485",
+        "type": "ui_template",
+        "z": "b6a028380c3f24f8",
+        "group": "group-dashboard-fixed",
+        "name": "Show Screenshot",
+        "order": 1,
+        "width": "7",
+        "height": "16",
+        "format": "<div style=\"text-align:center; padding:20px;\">\n    <h3>ADB Screenshot</h3>\n    <img ng-if=\"msg.payload.src\" ng-src=\"{{'data:' + msg.payload.src}}\" style=\"max-width:100%; max-height:600px; border:1px solid #ccc;\" />\n    <div ng-if=\"!msg.payload.src\" style=\"color:red;\">No image available</div>\n</div>",
+        "storeOutMessages": true,
+        "fwdInMessages": false,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 1110,
+        "y": 300,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "6c4efb9645f7aa09",
+        "type": "change",
+        "z": "b6a028380c3f24f8",
+        "name": "提取 image",
+        "rules": [
+            {
+                "t": "delete",
+                "p": "payload",
+                "pt": "msg"
+            },
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "image",
+                "tot": "msg",
+                "dc": true
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 1090,
+        "y": 340,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "52261e93772b1795",
+        "type": "comment",
+        "z": "b6a028380c3f24f8",
+        "name": "获取当前截图",
+        "info": "",
+        "x": 290,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "92b7bb33df1ca782",
+        "type": "function",
+        "z": "b6a028380c3f24f8",
+        "name": "截图",
+        "func": "// 获取平台和工作目录\nconst platform = global.get('PLATFORM');\nconst workspace = global.get('WORKSPACE');\n\n// 根据平台决定路径分隔符\nconst sep = ['win32', 'windows', 'win'].includes(platform) ? '\\\\' : '/';\n\n// 构建路径\nconst tmpDir = workspace + sep + 'tmp';\nconst filePath = tmpDir + sep + 'screenshot.png';\nconst devicePath = '/sdcard/screenshot.png';\n\n// 构建命令：不再判断目录是否存在，直接创建\nlet command;\n\nif (['win32', 'windows', 'win'].includes(platform)) {\n    // Windows: 使用 mkdir 直接创建（即使目录存在也不报错，使用 2>nul 静默错误）\n    command = `\n        mkdir \"${tmpDir}\" 2>nul\n        adb shell screencap -p ${devicePath}\n        adb pull ${devicePath} \"${filePath}\"\n        adb shell rm ${devicePath}\n    `.split('\\n').map(line => line.trim()).filter(Boolean).join(' & ');\n\n    // 使用 cmd /c 执行，确保兼容 PowerShell 环境\n    command = `cmd /c \"${command}\"`;\n} else {\n    // Linux/mac: 使用 mkdir -p（天然忽略已存在目录）\n    command = `\n        mkdir -p \"${tmpDir}\" &&\n        adb shell screencap -p ${devicePath} &&\n        adb pull ${devicePath} \"${filePath}\" &&\n        adb shell rm ${devicePath}\n    `.trim();\n}\n\n// 输出命令和文件路径\nmsg.payload = command;\nmsg.screenshotPath = filePath;\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 290,
+        "y": 320,
+        "wires": [
+            [
+                "5963033937469d25"
+            ]
+        ]
+    },
+    {
+        "id": "5963033937469d25",
+        "type": "subflow:a09659ede1f8e2a9",
+        "z": "b6a028380c3f24f8",
+        "name": "",
+        "x": 470,
+        "y": 320,
+        "wires": [
+            [
+                "cff9953e46fe4afc"
+            ]
+        ]
+    },
+    {
+        "id": "group-dashboard-fixed",
+        "type": "ui_group",
+        "name": "ADB OCR Dashboard",
+        "tab": "tab-dashboard-fixed",
+        "order": 1,
+        "disp": true,
+        "width": "20",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "tab-dashboard-fixed",
+        "type": "ui_tab",
+        "name": "ADB OCR",
+        "icon": "dashboard",
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "a09659ede1f8e2a9",
+        "type": "subflow",
+        "name": "执行adb命令",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 140,
+                "y": 80,
+                "wires": [
+                    {
+                        "id": "c6793e0b70b048d3"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1320,
+                "y": 740,
+                "wires": [
+                    {
+                        "id": "c6793e0b70b048d3",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [],
+        "meta": {},
+        "color": "#DDAA99"
+    },
+    {
+        "id": "669f05f15ad02fd3",
+        "type": "comment",
+        "z": "a09659ede1f8e2a9",
+        "name": "通用adb保存处理",
+        "info": "目前是直接重试\n\ntodo各种错误分类",
+        "x": 400,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "c6793e0b70b048d3",
+        "type": "exec",
+        "z": "a09659ede1f8e2a9",
+        "command": "",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "",
+        "winHide": false,
+        "oldrc": false,
+        "name": "运行adb命令",
+        "x": 670,
+        "y": 400,
+        "wires": [
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "61c229ce31462717",
+        "type": "subflow",
+        "name": "配置节点",
+        "info": "",
+        "category": "",
+        "in": [
+            {
+                "x": 120,
+                "y": 120,
+                "wires": [
+                    {
+                        "id": "028ba08abdf92939"
+                    }
+                ]
+            }
+        ],
+        "out": [
+            {
+                "x": 1220,
+                "y": 660,
+                "wires": [
+                    {
+                        "id": "9d525e63c5c09da5",
+                        "port": 0
+                    }
+                ]
+            }
+        ],
+        "env": [
+            {
+                "name": "PLATFORM",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "运行平台（win/mac/linux）"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "WORKSPACE",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "工作目录（需要有photo和tmp文件夹）"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "API_URL",
+                "type": "str",
+                "value": "http://localhost:5000/api",
+                "ui": {
+                    "label": {
+                        "zh-CN": "api地址"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "base_url",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "openai-base-url"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "api_key",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "openai-api-key"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            },
+            {
+                "name": "model",
+                "type": "str",
+                "value": "",
+                "ui": {
+                    "label": {
+                        "zh-CN": "openai-model"
+                    },
+                    "type": "input",
+                    "opts": {
+                        "types": [
+                            "str",
+                            "num",
+                            "bool",
+                            "json",
+                            "bin",
+                            "env",
+                            "conf-types"
+                        ]
+                    }
+                }
+            }
+        ],
+        "meta": {},
+        "color": "#DDAA99",
+        "status": {
+            "x": 1260,
+            "y": 320,
+            "wires": [
+                {
+                    "id": "9d525e63c5c09da5",
+                    "port": 0
+                }
+            ]
+        }
+    },
+    {
+        "id": "028ba08abdf92939",
+        "type": "function",
+        "z": "61c229ce31462717",
+        "name": "设置环境",
+        "func": "// 设置运行平台（以下三者中选一个）： mac linux win\nconst PLATFORM = env.get(\"PLATFORM\");  // 例如：'linux'\n\n// 设置全局工作目录（根据你的系统修改路径）\n// 注意：目录下需要至少有 ./photo 和 ./tmp 两个子目录\nconst WORKSPACE = env.get(\"WORKSPACE\");  // 例如：'/nodered/workspace' 或 'C:\\\\nodered\\\\workspace'\n\n// API URL（可选）\nconst API_URL = env.get(\"API_URL\");\n\n// === 严格校验：PLATFORM 和 WORKSPACE 必须存在 ===\nconst REQUIRED = [\n    { value: PLATFORM, name: \"PLATFORM\", help: \"请设置环境变量 PLATFORM 为 'mac', 'linux', 或 'win'\" },\n    { value: WORKSPACE, name: \"WORKSPACE\", help: \"请设置环境变量 WORKSPACE，如 '/nodered/workspace'\" }\n];\n\nfor (const ITEM of REQUIRED) {\n    const val = ITEM.value;\n    if (!val || val.trim() === \"\") {\n        node.warn(`[配置错误] ${ITEM.name} 未设置！${ITEM.help}`);\n        node.status({ fill: \"red\", shape: \"ring\", text: `缺失: ${ITEM.name}` });\n        return null; // 终止流程\n    }\n}\n\n// === 可选检查：API_URL（仅警告，不终止）===\nif (!API_URL || API_URL.trim() === \"\") {\n    node.warn(\"[配置提示] API_URL 未设置，部分功能可能不可用。可设置环境变量 API_URL 来指定接口地址。\");\n} else {\n    global.set('API_URL', API_URL.trim()); // 仅在有值时设置\n}\n\n// 设置全局变量（已通过校验的必填项）\nglobal.set('WORKSPACE', WORKSPACE.trim());\nglobal.set('PLATFORM', PLATFORM.trim());\n\n// 设置状态：成功（只要 platform 和 workspace 正确）\nnode.status({ fill: \"green\", shape: \"dot\", text: \"配置加载完成\" });\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 320,
+        "wires": [
+            [
+                "ee97a713fabc7815"
+            ]
+        ]
+    },
+    {
+        "id": "93f19c94b60e893d",
+        "type": "comment",
+        "z": "61c229ce31462717",
+        "name": "初始化配置",
+        "info": "",
+        "x": 160,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "ee97a713fabc7815",
+        "type": "function",
+        "z": "61c229ce31462717",
+        "name": "准备健康检查请求",
+        "func": "const apiUrl = global.get(\"API_URL\");\n\nif (!apiUrl) {\n    node.error(\"API_URL未设置，请先运行初始化流程\");\n    return null;\n}\n\nmsg.url = `${apiUrl}/health`;\nmsg.method = \"GET\";\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"发送健康检查请求\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 510,
+        "y": 320,
+        "wires": [
+            [
+                "d4d908d35a1fafb7"
+            ]
+        ]
+    },
+    {
+        "id": "d4d908d35a1fafb7",
+        "type": "http request",
+        "z": "61c229ce31462717",
+        "name": "发送健康检查",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 720,
+        "y": 320,
+        "wires": [
+            [
+                "19d56dff2dc45ce7"
+            ]
+        ]
+    },
+    {
+        "id": "19d56dff2dc45ce7",
+        "type": "function",
+        "z": "61c229ce31462717",
+        "name": "处理健康检查响应",
+        "func": "const response = msg.payload;\n\n// 记录请求结果日志\nnode.log(`[API健康检查] 接收到响应，状态码: ${msg.statusCode}`);\n\n// 初始化状态变量\nmsg.healthy = false;\nmsg.message = \"健康检查未通过\";\nmsg.checkTime = new Date().toISOString();\n\n// === 1. HTTP 状态码错误 ===\nif (msg.statusCode !== 200) {\n    const errorMsg = `HTTP请求失败: ${msg.statusCode}`;\n\n    // 🔴 状态标记：红点 - HTTP错误\n    node.status({\n        fill: \"red\",\n        shape: \"dot\",\n        text: \"❌ HTTP错误\"\n    });\n\n    node.warn(`[API健康检查] ${errorMsg} - 响应内容: ${JSON.stringify(response)}`);\n\n    msg.error = errorMsg;\n    msg.message = errorMsg;\n    return msg;\n}\n\n// === 2. API 逻辑处理成功，检查 data.status === \"healthy\" ===\nif (response.success && response.data && response.data.status === \"healthy\") {\n    // ✅ 状态标记：绿点 - 健康\n    node.status({\n        fill: \"green\",\n        shape: \"dot\",\n        text: \"✅ 正常\"\n    });\n\n    node.log(\"[API健康检查] API服务运行正常 - 健康状态确认\");\n\n    msg.healthy = true;\n    msg.message = \"API服务运行正常\";\n} else {\n    const statusMsg = `API返回异常: success=${response.success}, status=${response.data?.status}`;\n\n    // 🔴 状态标记：红点 - 服务异常\n    node.status({\n        fill: \"red\",\n        shape: \"dot\",\n        text: \"❌ 异常\"\n    });\n\n    node.warn(`[API健康检查] ${statusMsg} - 完整响应: ${JSON.stringify(response)}`);\n\n    msg.healthy = false;\n    msg.message = \"API服务异常\";\n}\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 930,
+        "y": 320,
+        "wires": [
+            [
+                "1bfc9442e2712886"
+            ]
+        ]
+    },
+    {
+        "id": "1bfc9442e2712886",
+        "type": "function",
+        "z": "61c229ce31462717",
+        "name": "准备AI配置请求",
+        "func": "const apiUrl = global.get(\"API_URL\");\n\n// AI配置参数\nconst aiConfig = {\n    \"api_key\": env.get('api_key'),\n    \"base_url\": env.get('base_url'),\n    \"model\": env.get('model')\n};\n\nmsg.url = `${apiUrl}/ai-match/config`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = aiConfig;\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"设置AI配置\"});\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 560,
+        "y": 460,
+        "wires": [
+            [
+                "5ac37f5f4614fb16"
+            ]
+        ]
+    },
+    {
+        "id": "5ac37f5f4614fb16",
+        "type": "http request",
+        "z": "61c229ce31462717",
+        "name": "设置AI配置",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 770,
+        "y": 460,
+        "wires": [
+            [
+                "9d525e63c5c09da5"
+            ]
+        ]
+    },
+    {
+        "id": "9d525e63c5c09da5",
+        "type": "function",
+        "z": "61c229ce31462717",
+        "name": "处理AI配置响应",
+        "func": "const response = msg.payload;\n\nif (response.success) {\n    const currentConfig = response.data.current_config;\n    const dynamicConfigSet = response.data.dynamic_config_set;\n    \n    node.status({fill:\"green\", shape:\"dot\", text:\"AI配置设置成功\"});\n    \n    msg.configSuccess = true;\n    msg.currentConfig = currentConfig;\n    msg.dynamicConfigSet = dynamicConfigSet;\n} else {\n    node.status({fill:\"red\", shape:\"dot\", text:\"AI配置设置失败\"});\n    msg.configSuccess = false;\n    msg.error = response.message;\n}\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 970,
+        "y": 460,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "df7c6283b9308ffa",
+        "type": "comment",
+        "z": "61c229ce31462717",
+        "name": "为空时使用后端配置的地址",
+        "info": "",
+        "x": 630,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "c4560c07b306afcc",
+        "type": "tab",
+        "label": "主流程",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "4999bb88d506e8f6",
+        "type": "inject",
+        "z": "c4560c07b306afcc",
+        "name": "开始",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "Hello world",
+        "payloadType": "str",
+        "x": 190,
+        "y": 220,
+        "wires": [
+            [
+                "be1aabe1de14d6a3"
+            ]
+        ]
+    },
+    {
+        "id": "be1aabe1de14d6a3",
+        "type": "subflow:61c229ce31462717",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "env": [
+            {
+                "name": "PLATFORM",
+                "value": "win",
+                "type": "str"
+            },
+            {
+                "name": "WORKSPACE",
+                "value": "D:\\Files\\Code\\nodered-android-automate\\workingdir",
+                "type": "str"
+            }
+        ],
+        "x": 320,
+        "y": 220,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "f57f0e8eadae9714",
+        "type": "inject",
+        "z": "c4560c07b306afcc",
+        "name": "获取回答数据",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "get_replies",
+        "payloadType": "str",
+        "x": 210,
+        "y": 100,
+        "wires": [
+            [
+                "5098cd603fcc1f9c"
+            ]
+        ]
+    },
+    {
+        "id": "5098cd603fcc1f9c",
+        "type": "function",
+        "z": "c4560c07b306afcc",
+        "name": "准备获取回答数据请求",
+        "func": "const apiUrl = global.get(\"API_URL\");\n\nmsg.url = `${apiUrl}/ai-match/replies`;\nmsg.method = \"GET\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:\"获取回答数据\"});\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 440,
+        "y": 100,
+        "wires": [
+            [
+                "b9f0d9b14d59af0e"
+            ]
+        ]
+    },
+    {
+        "id": "b9f0d9b14d59af0e",
+        "type": "http request",
+        "z": "c4560c07b306afcc",
+        "name": "获取回答数据",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 670,
+        "y": 100,
+        "wires": [
+            [
+                "67eaed385e24730f"
+            ]
+        ]
+    },
+    {
+        "id": "67eaed385e24730f",
+        "type": "function",
+        "z": "c4560c07b306afcc",
+        "name": "处理获取回答数据响应",
+        "func": "const response = msg.payload;\n\nif (response.success) {\n    const replies = response.data.replies;\n    node.status({fill:\"green\", shape:\"dot\", text:`获取到${replies.length}条回答数据`});\n    \n    msg.repliesData = replies;\n    msg.repliesCount = replies.length;\n} else {\n    node.status({fill:\"red\", shape:\"dot\", text:\"获取回答数据失败\"});\n    msg.error = response.message;\n    msg.repliesData = [];\n}\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 880,
+        "y": 100,
+        "wires": [
+            [
+                "e50ff44b44c712c7"
+            ]
+        ]
+    },
+    {
+        "id": "e50ff44b44c712c7",
+        "type": "debug",
+        "z": "c4560c07b306afcc",
+        "name": "回答数据",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "repliesData",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1080,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "d2a42fbff18d4eb6",
+        "type": "inject",
+        "z": "c4560c07b306afcc",
+        "name": "更新回答数据",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "update_replies",
+        "payloadType": "str",
+        "x": 210,
+        "y": 160,
+        "wires": [
+            [
+                "846322ae86603f6c"
+            ]
+        ]
+    },
+    {
+        "id": "846322ae86603f6c",
+        "type": "template",
+        "z": "c4560c07b306afcc",
+        "name": "回答数据编辑器",
+        "field": "repliesData",
+        "fieldType": "msg",
+        "format": "json",
+        "syntax": "mustache",
+        "template": "[\n    {\n        \"scene\": \"问候语\",\n        \"keywords\": [\"你好\", \"hi\", \"hello\", \"嗨\"],\n        \"reply\": \"你好！很高兴为您服务，有什么可以帮助您的吗？\"\n    },\n    {\n        \"scene\": \"感谢\",\n        \"keywords\": [\"谢谢\", \"thanks\", \"thank you\", \"感谢\"],\n        \"reply\": \"不客气！能帮到您我很开心。\"\n    },\n    {\n        \"scene\": \"再见\",\n        \"keywords\": [\"再见\", \"bye\", \"goodbye\", \"拜拜\"],\n        \"reply\": \"再见！祝您生活愉快！\"\n    },\n    {\n        \"scene\": \"测试\",\n        \"keywords\": [\"测试\", \"test\", \"demo\"],\n        \"reply\": \"这是测试回复，系统运行正常！\"\n    },\n    {\n        \"scene\": \"帮助\",\n        \"keywords\": [\"帮助\", \"help\", \"怎么用\", \"使用方法\"],\n        \"reply\": \"我可以帮您处理各种问题，请告诉我您需要什么帮助。\"\n    },\n    {\n        \"scene\": \"功能介绍\",\n        \"keywords\": [\"功能\", \"能做什么\", \"features\"],\n        \"reply\": \"我支持图像处理、文字识别、智能回复等功能。\"\n    }\n]",
+        "output": "json",
+        "x": 370,
+        "y": 160,
+        "wires": [
+            [
+                "7d30c3f0e9585331"
+            ]
+        ]
+    },
+    {
+        "id": "7d30c3f0e9585331",
+        "type": "function",
+        "z": "c4560c07b306afcc",
+        "name": "准备更新回答数据请求",
+        "func": "const apiUrl = global.get(\"API_URL\");\n\n// 从template节点获取回答数据\nconst newReplies = msg.repliesData;\n\n// 检查数据格式\nif (!Array.isArray(newReplies)) {\n    node.error(\"回答数据格式错误，必须是数组格式\");\n    node.status({fill:\"red\", shape:\"dot\", text:\"数据格式错误\"});\n    return null;\n}\n\n// 验证每个回答项目的格式\nfor (let i = 0; i < newReplies.length; i++) {\n    const item = newReplies[i];\n    if (!item.scene || !Array.isArray(item.keywords) || !item.reply) {\n        node.error(`回答数据第${i+1}项格式错误，需要包含scene、keywords和reply字段`);\n        node.status({fill:\"red\", shape:\"dot\", text:\"数据项格式错误\"});\n        return null;\n    }\n}\n\nmsg.url = `${apiUrl}/ai-match/replies`;\nmsg.method = \"POST\";\nmsg.headers = {\n    \"Content-Type\": \"application/json\"\n};\nmsg.payload = {\n    \"replies\": newReplies\n};\n\nnode.status({fill:\"blue\", shape:\"dot\", text:`准备更新${newReplies.length}条回答数据`});\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 570,
+        "y": 160,
+        "wires": [
+            [
+                "9d40b1fa8286f7ce"
+            ]
+        ]
+    },
+    {
+        "id": "9d40b1fa8286f7ce",
+        "type": "http request",
+        "z": "c4560c07b306afcc",
+        "name": "更新回答数据",
+        "method": "use",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "authType": "",
+        "senderr": false,
+        "headers": {},
+        "x": 770,
+        "y": 160,
+        "wires": [
+            [
+                "54a90a3ca2a625dc"
+            ]
+        ]
+    },
+    {
+        "id": "54a90a3ca2a625dc",
+        "type": "function",
+        "z": "c4560c07b306afcc",
+        "name": "处理更新回答数据响应",
+        "func": "const response = msg.payload;\n\nif (response.success) {\n    const repliesCount = response.data.replies.length;\n    node.status({fill:\"green\", shape:\"dot\", text:`成功更新${repliesCount}条回答数据`});\n    \n    msg.updateSuccess = true;\n    msg.updatedReplies = response.data.replies;\n    msg.updateCount = repliesCount;\n} else {\n    node.status({fill:\"red\", shape:\"dot\", text:\"更新回答数据失败\"});\n    msg.updateSuccess = false;\n    msg.error = response.message;\n}\n\nreturn msg;",
+        "outputs": 1,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 970,
+        "y": 160,
+        "wires": [
+            [
+                "67b28e3f26a8a959"
+            ]
+        ]
+    },
+    {
+        "id": "67b28e3f26a8a959",
+        "type": "debug",
+        "z": "c4560c07b306afcc",
+        "name": "更新结果",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1170,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "fcb6a7db78df3e87",
+        "type": "subflow:a09659ede1f8e2a9",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 190,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "53c40afc166afb5a",
+        "type": "subflow:b6a028380c3f24f8",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 200,
+        "y": 335,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "efbac0bd2ee1c2f6",
+        "type": "subflow:80c56281d2a2a249",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 170,
+        "y": 390,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "2e5aa93c1fb08ddd",
+        "type": "subflow:8b84b68269bf90d6",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 180,
+        "y": 445,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "e40c1532e9603bb3",
+        "type": "subflow:530f89c9ba1a90cb",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 190,
+        "y": 500,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "618db6e06139245e",
+        "type": "subflow:8ce28bbdd4385d32",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 170,
+        "y": 555,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "9630ca508020a533",
+        "type": "subflow:d0c7db5ce88e800a",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 180,
+        "y": 610,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c095122bb0cec626",
+        "type": "subflow:b64466024e31ef65",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 170,
+        "y": 665,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "6fb89f78aebbe869",
+        "type": "subflow:c00584344e18e025",
+        "z": "c4560c07b306afcc",
+        "name": "",
+        "x": 180,
+        "y": 720,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "13f0ae7c1ffb6d1c",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.5"
+        }
+    }
+]
